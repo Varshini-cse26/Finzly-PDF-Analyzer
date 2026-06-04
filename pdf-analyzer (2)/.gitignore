@@ -1,0 +1,28 @@
+# Dependency directories
+node_modules/
+/frontend/node_modules/
+
+# Build outputs
+dist/
+/frontend/dist/
+target/
+/backend/target/
+build/
+coverage/
+
+# IDE / System files
+.DS_Store
+.idea/
+.vscode/
+*.local
+*.log
+.classpath
+.project
+.settings/
+*.iml
+
+# Environment files
+.env*
+!.env.example
+/frontend/.env*
+/backend/.env*
