@@ -1,0 +1,72 @@
+# Build stage
+FROM node:18-alpine AS builder
+WORKDIR /app
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/src ./src
+COPY frontend/index.html ./
+COPY frontend/tsconfig.json ./
+COPY frontend/vite.config.ts ./
+RUN npm run build
+
+# Runtime stage
+FROM caddy:2-alpine
+WORKDIR /app
+
+# Copy built frontend
+COPY --from=builder /app/dist ./dist
+
+# Create Caddyfile with API proxy
+RUN cat > /etc/caddy/Caddyfile << 'EOF'
+{
+	admin off
+	persist_config off
+	auto_https off
+
+	log {
+		format json
+	}
+
+	servers {
+		trusted_proxies static private_ranges 100.0.0.0/8
+	}
+}
+
+:{$PORT:80} {
+	log {
+		format json
+	}
+
+	respond /health 200
+
+	header {
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy {$BACKEND_URL} {
+			header_uri X-Forwarded-Proto https
+			header_uri X-Forwarded-Host {http.request.host}
+		}
+	}
+
+	root * /app/dist
+
+	file_server {
+		hide .git
+		hide .env*
+	}
+
+	encode {
+		gzip
+		zstd
+	}
+
+	try_files {path} {path}.html {path}/index.html /index.html
+}
+EOF
+
+EXPOSE 80
+CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile"]
+
